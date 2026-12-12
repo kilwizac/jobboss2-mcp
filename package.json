@@ -56,8 +56,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "oxlint": "^1.96.0",
-    "prettier": "^3.10.1",
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
