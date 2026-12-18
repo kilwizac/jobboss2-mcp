@@ -9,16 +9,25 @@ operations without request or response schemas behind an explicit opt-in.
 
 ## Requirements
 
-- Node.js 22.12 or newer
-- pnpm 11
+- Go 1.26 or newer to build from source
 - A JobBOSS² Integration Engine API user
 
 ## Install
 
+Install the `jobboss2-mcp` binary into `$(go env GOPATH)/bin`:
+
 ```sh
-pnpm install
-pnpm build
+go install github.com/kilwizac/jobboss2-mcp/cmd/jobboss2-mcp@latest
 ```
+
+Or build it from a checkout:
+
+```sh
+go build -o jobboss2-mcp ./cmd/jobboss2-mcp
+```
+
+The binary has no runtime dependencies. Cross-compile for another platform by setting `GOOS` and
+`GOARCH`, for example `GOOS=windows GOARCH=amd64 go build ./cmd/jobboss2-mcp`.
 
 ## Authentication
 
@@ -41,14 +50,13 @@ Do not set both authentication methods.
 
 ## MCP client configuration
 
-Build the project, then point an MCP client at `dist/cli.js`. Use an absolute path.
+Point an MCP client at the binary. Use an absolute path.
 
 ```json
 {
   "mcpServers": {
     "jobboss2": {
-      "command": "node",
-      "args": ["C:\\absolute\\path\\to\\jobboss2-mcp\\dist\\cli.js"],
+      "command": "C:\\absolute\\path\\to\\jobboss2-mcp.exe",
       "env": {
         "JOBBOSS2_CLIENT_ID": "your-client-id",
         "JOBBOSS2_CLIENT_SECRET": "your-client-secret"
@@ -58,22 +66,8 @@ Build the project, then point an MCP client at `dist/cli.js`. Use an absolute pa
 }
 ```
 
-After the package is published, clients can run it without a local checkout:
-
-```json
-{
-  "mcpServers": {
-    "jobboss2": {
-      "command": "pnpm",
-      "args": ["dlx", "jobboss2-mcp"],
-      "env": {
-        "JOBBOSS2_CLIENT_ID": "your-client-id",
-        "JOBBOSS2_CLIENT_SECRET": "your-client-secret"
-      }
-    }
-  }
-}
-```
+The server speaks MCP over stdio and exits when the client closes its input or sends `SIGINT` or
+`SIGTERM`.
 
 ## Tools
 
@@ -207,28 +201,42 @@ Custom URLs must use HTTPS. Plain HTTP is accepted only for localhost developmen
 ## Development
 
 ```sh
-pnpm dev
-pnpm typecheck
-pnpm lint
-pnpm format
-pnpm test
-pnpm build
-pnpm check
+go run ./cmd/jobboss2-mcp
+go vet ./...
+go test -race ./...
+golangci-lint run
 ```
 
-The project uses released TypeScript 7 and emits declarations during every build.
+| Path                    | Purpose                                                      |
+| ----------------------- | ------------------------------------------------------------ |
+| `cmd/jobboss2-mcp`      | stdio entry point                                            |
+| `cmd/sync-openapi`      | catalog generator                                            |
+| `internal/server`       | MCP tools, argument schemas, and list query serialization    |
+| `internal/jobboss2`     | API client, token providers, and request body validation     |
+| `internal/schema`       | JSON Schema validator that follows Ajv's rules and messages  |
+| `internal/catalog`      | embedded `catalog.json` and lookups                          |
+| `internal/config`       | environment configuration                                    |
+| `internal/jsonvalue`    | order-preserving JSON values with JavaScript serialization   |
+
+The server is built on the official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk).
+Request bodies are checked against ECI's OpenAPI schemas by `internal/schema`, which reports the same
+errors in the same order as Ajv did in the earlier TypeScript implementation;
+`internal/jobboss2/testdata/ajv-request-bodies.json` holds the recorded Ajv results that the tests
+compare against.
 
 ### Update the API catalog
 
 ```sh
-pnpm sync:openapi
-pnpm check
+go run ./cmd/sync-openapi
+go test ./...
 ```
 
-`sync:openapi` fetches ECI's live API v2 OpenAPI document and writes `src/generated/catalog.json`.
-The generator keeps route metadata and JSON request schemas, but drops changing examples and the
-rest of the full specification. It fails when a new operation does not fit the resource, view,
-action, or document groups, so review API changes before committing the generated file.
+`sync-openapi` fetches ECI's live API v2 OpenAPI document and writes `internal/catalog/catalog.json`,
+which is embedded in the binary. Pass `-input file.json` to read a saved document instead. The
+generator keeps route metadata and JSON request schemas, but drops changing examples and the rest of
+the full specification. It fails when a new operation does not fit the resource, view, action, or
+document groups, and the tests fail when a request schema uses a JSON Schema keyword the validator
+does not enforce, so review API changes before committing the generated file.
 
 ## Security
 
