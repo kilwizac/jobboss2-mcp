@@ -1,8 +1,8 @@
 .env
 .env.*
 !.env.example
-coverage/
-dist/
-node_modules/
+/build/
+/jobboss2-mcp
+/jobboss2-mcp.exe
 *.log
-*.tsbuildinfo
+coverage.out

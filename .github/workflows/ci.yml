@@ -9,45 +9,53 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Node ${{ matrix.node }}
+  test:
+    name: Go ${{ matrix.go }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        go: [oldstable, stable]
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-go@v7
         with:
-          node-version: ${{ matrix.node }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+          go-version: ${{ matrix.go }}
+      - run: go mod tidy -diff
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race ./...
 
-  package:
-    name: Package smoke test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-go@v7
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: mkdir package-artifacts && pnpm pack --pack-destination package-artifacts
-      - run: tar -tzf package-artifacts/*.tgz | grep -q package/dist/cli.js
-      - run:
-          mkdir /tmp/jobboss2-mcp-smoke && printf '{"type":"module"}\n' >
-          /tmp/jobboss2-mcp-smoke/package.json
-      - run:
-          pnpm --dir /tmp/jobboss2-mcp-smoke add "$(realpath package-artifacts/*.tgz)"
-          typescript@7.0.2
-      - run:
-          printf 'import { loadConfig } from "jobboss2-mcp";\nvoid loadConfig;\n' >
-          /tmp/jobboss2-mcp-smoke/index.ts
-      - run:
-          pnpm --dir /tmp/jobboss2-mcp-smoke exec tsc --noEmit --strict --module nodenext
-          --moduleResolution nodenext --target es2023 index.ts
+          go-version: stable
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+
+  build:
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go build -trimpath -o build/ ./cmd/jobboss2-mcp
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
