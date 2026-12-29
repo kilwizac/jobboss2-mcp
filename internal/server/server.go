@@ -21,7 +21,7 @@ import (
 	"github.com/kilwizac/jobboss2-mcp/internal/version"
 )
 
-const instructions = "Call jobboss2_get_view with me/capabilities once per session, and with me/calendar-context before answering about a relative period such as last week or year to date. Prefer views to paging list tools for counts, rankings, and totals. Use jobboss2_describe_resource before writes. JobBOSS2 dates are UTC. Page list calls with skip and take while hasMore is true. Do not retry a 403. Never retry stock transfers, actions, or deletes without checking the result."
+const instructions = "Call jobboss2_get_view with me/capabilities once per session, and with me/calendar-context before answering about a relative period such as last week or year to date. Prefer views to paging list tools for counts, rankings, and totals. Use jobboss2_describe_resource before writes. JobBOSS2 dates are UTC; send them as yyyy-MM-ddTHH:mm:ssZ without fractional seconds. Page with skip and take while HasMore is true. Do not retry a 403; its Reason says why it was denied. Never retry stock transfers, actions, or deletes without checking the result."
 
 // Options customizes a server.
 type Options struct {

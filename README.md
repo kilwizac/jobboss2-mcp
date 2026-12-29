@@ -3,9 +3,9 @@
 An unofficial [Model Context Protocol](https://modelcontextprotocol.io/) server for the
 [JobBOSS² Public API](https://integrations.ecimanufacturing.com/api.html?family=jb2).
 
-The server targets JobBOSS² API v2, which ECI recommends for agents. It covers all 230 operations in
-ECI's v2 OpenAPI document, groups 217 of them into focused tools, and keeps 13 APS and ShopView
-operations without request or response schemas behind an explicit opt-in.
+The server targets JobBOSS² API v2, which ECI recommends for agents. It covers all 236 operations in
+ECI's v2 OpenAPI document, groups 223 of them into focused tools, and keeps 13 partly documented APS
+and ShopView operations behind an explicit opt-in.
 
 ## Requirements
 
@@ -90,11 +90,11 @@ The server speaks MCP over stdio and exits when the client closes its input or s
 | `jobboss2_get_report`               | Retrieve a report by request ID                                   | Read-only       |
 | `jobboss2_undocumented_request`     | Call underspecified APS or ShopView paths                         | Separate opt-in |
 
-Call `jobboss2_describe_resource` before writes. ECI's OpenAPI document has no `operationId` values,
-so this server assigns stable snake-case resource names from the API tags and names views and
-actions by their path below `/api/v2/`, such as `orders/backlog-summary` or
-`quotes/{quoteNumber}/copy`. When a tag has two operations of the same kind, the second resource
-takes a key suffix, such as `routings_by_unique_id` for routing steps addressed by `uniqueID`.
+Call `jobboss2_describe_resource` before writes. This server assigns stable snake-case resource names
+from the API tags and names views and actions by their path below `/api/v2/`, such as
+`orders/backlog-summary` or `quotes/{quoteNumber}/copy`. When a tag has two operations of the same
+kind, the second resource takes a key suffix, such as `routings_by_unique_id` for routing steps
+addressed by `uniqueID`.
 
 ## Views
 
@@ -109,10 +109,12 @@ paging list tools for counts, rankings, and totals:
 ```
 
 Pass path keys in `keys`, for example `{ "jobNumber": "1234" }` for `jobs/{jobNumber}/snapshot`, and
-only the query parameters the view documents in `query`. Call `me/capabilities` once per session to
+only the query parameters the view documents in `query`; `jobboss2_describe_resource` lists each
+parameter's allowed values, default, and range. Call `me/capabilities` once per session to
 see which areas the API user can read and write, and `me/calendar-context` before building a
 relative date window: JobBOSS² year-to-date is fiscal, and the shop's today can differ from the UTC
-date. Many views need a specific JobBOSS² report privilege, so a `403` means the API user lacks it.
+date. Many views need a specific JobBOSS² report privilege. A `403` error's `Reason` says why the call
+was denied, and `RequiredPrivilege` names a missing privilege.
 
 ## Filters and paging
 
@@ -136,8 +138,8 @@ string:
 Supported operators are `eq`, `ne`, `gte`, `lte`, `gt`, `lt`, `in`, `notin`, `null`, `cont`
 (contains), `ncont` (does not contain), `sw` (starts with), and `ew` (ends with). Arrays are
 serialized as pipe-separated values for `in` and `notin`. List calls are capped at 200 records; page
-with `skip` and `take` while the response's `hasMore` is `true`. Set `includeTotalCount` to also get
-`totalCount`, which costs JobBOSS² an extra count query.
+with `skip` and `take` while the response's `HasMore` is `true`. Set `includeTotalCount` to also get
+`TotalCount`, which costs JobBOSS² an extra count query.
 
 The server rejects `revisedDate[null]` because ECI documents that expression as causing a server
 error.
@@ -162,8 +164,10 @@ repository or a `file` object with `fileName`, base64-encoded `base64`, and an o
 
 ## Undocumented operations
 
-The OpenAPI document includes 13 APS and ShopView operations without request or response schemas.
-They are omitted from the default tool list. To expose `jobboss2_undocumented_request`:
+The OpenAPI document includes 13 APS and ShopView operations that serve ECI's own scheduling and
+shop-floor screens and are only partly documented. They are omitted from the default tool list; ECI
+recommends the `jobs` and `job-exceptions` views for job lists and counts. To expose
+`jobboss2_undocumented_request`:
 
 ```env
 JOBBOSS2_ENABLE_UNDOCUMENTED=true
@@ -188,9 +192,10 @@ Custom URLs must use HTTPS. Plain HTTP is accepted only for localhost developmen
 
 ## API behavior
 
-- JobBOSS² API v2 accepts and returns dates in UTC. Documented input formats are
-  `yyyy-MM-ddTHH:mm:ssZ` and `yyyy-MM-dd`. View `fromDate`, `toDate`, and `asOf` parameters are shop
-  calendar dates.
+- JobBOSS² API v2 accepts and returns dates in UTC. Request bodies accept `yyyy-MM-ddTHH:mm:ss` with
+  an optional `Z` or an offset such as `+02:00`, `yyyy-MM-dd HH:mm:ss` with an optional `Z`, and
+  `yyyy-MM-dd`. ECI rejects fractional seconds, so the server does too. View `fromDate`, `toDate`,
+  and `asOf` parameters are shop calendar dates.
 - Most list endpoints return a default field set. Pass `fields` to choose exact fields.
 - Quote and quote-line-item currency pairs accept either the company-currency field or the foreign
   field on POST/PATCH, not both. ECI calculates the other value.
@@ -220,9 +225,9 @@ golangci-lint run
 
 The server is built on the official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk).
 Request bodies are checked against ECI's OpenAPI schemas by `internal/schema`, which reports the same
-errors in the same order as Ajv did in the earlier TypeScript implementation;
-`internal/jobboss2/testdata/ajv-request-bodies.json` holds the recorded Ajv results that the tests
-compare against.
+errors in the same order as Ajv did in the earlier TypeScript implementation, except that
+`date-time` follows ECI's documented formats. `internal/jobboss2/testdata/ajv-request-bodies.json`
+holds the recorded Ajv results that the tests compare against.
 
 ### Update the API catalog
 
@@ -235,8 +240,9 @@ go test ./...
 which is embedded in the binary. Pass `-input file.json` to read a saved document instead. The
 generator keeps route metadata and JSON request schemas, but drops changing examples and the rest of
 the full specification. It fails when a new operation does not fit the resource, view, action, or
-document groups, and the tests fail when a request schema uses a JSON Schema keyword the validator
-does not enforce, so review API changes before committing the generated file.
+document groups; when ECI puts two lists under one tag, name the second in `tagOverrides`. The tests
+fail when a request schema uses a JSON Schema keyword the validator does not enforce. Review API
+changes before committing the generated file.
 
 ## Security
 

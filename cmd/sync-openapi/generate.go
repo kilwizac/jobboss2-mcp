@@ -26,8 +26,9 @@ const (
 var (
 	httpMethods            = []string{"get", "post", "patch", "delete"}
 	allHTTPMethods         = []string{"get", "post", "put", "patch", "delete", "options", "head", "trace"}
-	undocumentedTags       = map[string]bool{"null": true, "Authentication": true, "ShopView": true}
+	undocumentedTags       = map[string]bool{"Authentication": true, "ECI APS": true, "ShopView": true}
 	omittedQueryParameters = map[string]bool{"useCompanyTime": true}
+	parameterConstraints   = []string{"default", "enum", "maximum", "minimum"}
 	parameterLocations     = map[string]bool{"path": true, "query": true, "header": true, "cookie": true}
 	statusCode             = regexp.MustCompile(`^[0-9]{3}$`)
 	camelBoundary          = regexp.MustCompile(`([a-z0-9])([A-Z])`)
@@ -35,12 +36,18 @@ var (
 	collator               = collate.New(language.Und)
 )
 
+// tagOverrides names the resource of a path whose tag already belongs to
+// another resource with the same operations.
+var tagOverrides = map[string]string{
+	"/api/v2/ap-check-details": "AP Check Details",
+}
+
 type parameter struct {
 	description string
 	location    string
 	name        string
 	required    bool
-	schemaType  any
+	schema      *jsonvalue.Object
 }
 
 type operation struct {
@@ -142,7 +149,11 @@ func generate(data []byte) (*jsonvalue.Object, summary, error) {
 			if err != nil {
 				return nil, summary{}, err
 			}
-			entries = append(entries, entry{method: method, path: path, operation: op, tag: op.tags[0]})
+			tag := op.tags[0]
+			if override, ok := tagOverrides[path]; ok {
+				tag = override
+			}
+			entries = append(entries, entry{method: method, path: path, operation: op, tag: tag})
 		}
 	}
 
@@ -421,8 +432,9 @@ func parseParameter(value any, location string) (parameter, error) {
 	if err != nil {
 		return parameter{}, err
 	}
+	result.schema = jsonvalue.NewObject()
 	if schema != nil {
-		result.schemaType, _ = (*schema).Get("type")
+		result.schema = *schema
 	}
 	return result, nil
 }
@@ -439,8 +451,8 @@ func toCatalogOperation(current entry, components *jsonvalue.Object) (*jsonvalue
 		case parameter.location == "path":
 			pathParameters = append(pathParameters, parameter.name)
 		case parameter.location == "query" && !omittedQueryParameters[parameter.name]:
-			schemaType, ok := parameter.schemaType.(string)
-			if !ok {
+			schemaType, err := field[string](parameter.schema, "type")
+			if err != nil {
 				schemaType = "unknown"
 			}
 			query := jsonvalue.NewObject()
@@ -448,6 +460,11 @@ func toCatalogOperation(current entry, components *jsonvalue.Object) (*jsonvalue
 			query.Set("name", parameter.name)
 			query.Set("required", parameter.required)
 			query.Set("type", schemaType)
+			for _, keyword := range parameterConstraints {
+				if value, ok := parameter.schema.Get(keyword); ok {
+					query.Set(keyword, value)
+				}
+			}
 			queryParameters = append(queryParameters, query)
 		}
 	}

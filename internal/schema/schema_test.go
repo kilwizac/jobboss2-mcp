@@ -91,7 +91,8 @@ func TestOpenAPIKeywords(t *testing.T) {
 
 	check(t, compiled, `{"kind":"CUST","orderDate":null,"quantity":2147483647,"lines":[{"partNumber":"P1"}]}`, "")
 	check(t, compiled, `{"kind":"CUST","orderDate":"2026-01-01T10:00:00Z"}`, "")
-	check(t, compiled, `{"kind":"CUST","orderDate":"2026-01-01"}`, `/orderDate must match format "date-time"`)
+	check(t, compiled, `{"kind":"CUST","orderDate":"2026-01-01"}`, "")
+	check(t, compiled, `{"kind":"CUST","orderDate":"2026-01-01T10:00:00.000Z"}`, `/orderDate must match format "date-time"`)
 	check(t, compiled, `{"kind":"CUST","orderDate":"2026-02-30T10:00:00Z"}`, `/orderDate must match format "date-time"`)
 	check(t, compiled, `{"kind":"CUST","quantity":2147483648}`, `/quantity must match format "int32"`)
 	check(t, compiled, `{"kind":"CUST","quantity":1.5}`, `/quantity must be integer; /quantity must match format "int32"`)
@@ -103,20 +104,26 @@ func TestOpenAPIKeywords(t *testing.T) {
 
 func TestDateTimeFormat(t *testing.T) {
 	for value, want := range map[string]bool{
-		"2026-01-01T10:00:00Z":         true,
-		"2026-01-01t10:00:00z":         true,
-		"2026-01-01 10:00:00+05:00":    true,
-		"2026-01-01T10:00:00.123+0530": true,
-		"2026-06-30T23:59:60Z":         true,
-		"2026-06-30T18:59:60-05:00":    true,
-		"2024-02-29T00:00:00Z":         true,
-		"2023-02-29T00:00:00Z":         false,
-		"2026-01-01T10:00:00":          false,
-		"2026-01-01TT10:00:00Z":        false,
-		"2026-01-01T24:00:00Z":         false,
-		"2026-01-01T10:00:00+24:00":    false,
-		"2026-13-01T10:00:00Z":         false,
-		"2026-01-01T10:59:60Z":         false,
+		"2026-01-01":                true,
+		"2026-01-01T10:00:00Z":      true,
+		"2026-01-01T10:00:00":       true,
+		"2026-01-01T10:00:00+02:00": true,
+		"2026-01-01 10:00:00":       true,
+		"2026-01-01 10:00:00Z":      true,
+		"2024-02-29T00:00:00Z":      true,
+		"2023-02-29T00:00:00Z":      false,
+		"2023-02-29":                false,
+		"2026-01-01T10:00:00.123Z":  false,
+		"2026-01-01T10:00:00+0530":  false,
+		"2026-01-01 10:00:00+05:00": false,
+		"2026-01-01t10:00:00z":      false,
+		"2026-01-01TT10:00:00Z":     false,
+		"2026-01-01T24:00:00Z":      false,
+		"2026-01-01T10:00:00+24:00": false,
+		"2026-13-01T10:00:00Z":      false,
+		"2026-06-30T23:59:60Z":      false,
+		"2026-01-01T10:00":          false,
+		"":                          false,
 	} {
 		if got := isDateTime(value); got != want {
 			t.Errorf("isDateTime(%q) = %v, want %v", value, got, want)

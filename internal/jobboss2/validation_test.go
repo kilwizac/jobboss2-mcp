@@ -24,8 +24,8 @@ func TestRequestBodyValidatorCompilesEveryCatalogSchema(t *testing.T) {
 			t.Errorf("%s: %v", operation.Key(), err)
 		}
 	}
-	if count != 60 {
-		t.Errorf("request schemas = %d, want 60", count)
+	if count != 61 {
+		t.Errorf("request schemas = %d, want 61", count)
 	}
 }
 
@@ -53,8 +53,9 @@ func TestRequestBodyValidatorRejectsUndocumentedAndReadOnlyFields(t *testing.T) 
 }
 
 // testdata/ajv-request-bodies.json records how the TypeScript implementation's
-// Ajv validator judged request bodies for every operation with a schema. The Go
-// validator must report the same errors in the same order.
+// Ajv validator, with date-time set to the formats ECI documents, judged request
+// bodies for every operation with a schema. The Go validator must report the
+// same errors in the same order.
 func TestRequestBodyValidatorMatchesAjv(t *testing.T) {
 	data, err := os.ReadFile("testdata/ajv-request-bodies.json")
 	if err != nil {
