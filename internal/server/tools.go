@@ -37,7 +37,7 @@ func (t *tools) registerResourceTools(server *mcp.Server) {
 	t.add(server, &mcp.Tool{
 		Name:         "jobboss2_list",
 		Title:        "List JobBOSS2 records",
-		Description:  "List a JobBOSS2 resource with documented fields, filters, sorting, and offset paging. Filter keys use field[operator], where operator is eq, ne, gte, lte, gt, lt, in, notin, null, cont, ncont, sw, or ew. Results carry hasMore when more rows exist; set includeTotalCount only when the number of matching rows is needed. For counts, rankings, and totals prefer jobboss2_get_view.",
+		Description:  "List a JobBOSS2 resource with documented fields, filters, sorting, and offset paging. Filter keys use field[operator], where operator is eq, ne, gte, lte, gt, lt, in, notin, null, cont, ncont, sw, or ew. Page while HasMore is true; set includeTotalCount only when TotalCount, the number of matching rows, is needed. For counts, rankings, and totals prefer jobboss2_get_view.",
 		Annotations:  readOnlyAnnotations(true),
 		OutputSchema: apiResultSchema,
 	}, inputSchema(object(append(listOptionProperties(), "resource", enum(c.ResourceNamesWith("list")))...), "resource"),
@@ -350,7 +350,7 @@ func (t *tools) registerUndocumentedTool(server *mcp.Server) {
 	t.add(server, &mcp.Tool{
 		Name:         "jobboss2_undocumented_request",
 		Title:        "Call an undocumented JobBOSS2 operation",
-		Description:  "Call an APS or ShopView operation that ECI's OpenAPI document lists without request or response schemas. Use only with separate ECI documentation.",
+		Description:  "Call an ECI APS or ShopView operation. These serve ECI's own scheduling and shop-floor screens and are only partly documented, so prefer the jobs and job-exceptions views from jobboss2_get_view for job lists and counts.",
 		Annotations:  writeAnnotations(true),
 		OutputSchema: apiResultSchema,
 	}, inputSchema(object(

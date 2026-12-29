@@ -13,12 +13,17 @@ import (
 //go:embed catalog.json
 var catalogJSON []byte
 
-// QueryParameter describes one documented query parameter.
+// QueryParameter describes one documented query parameter. Default, Enum,
+// Maximum, and Minimum are nil when ECI does not document them.
 type QueryParameter struct {
-	Description string `json:"description"`
-	Name        string `json:"name"`
-	Required    bool   `json:"required"`
-	Type        string `json:"type"`
+	Description string   `json:"description"`
+	Name        string   `json:"name"`
+	Required    bool     `json:"required"`
+	Type        string   `json:"type"`
+	Default     any      `json:"default"`
+	Enum        []any    `json:"enum"`
+	Maximum     *float64 `json:"maximum"`
+	Minimum     *float64 `json:"minimum"`
 }
 
 // Operation describes one API operation. Its JSON form is the operation

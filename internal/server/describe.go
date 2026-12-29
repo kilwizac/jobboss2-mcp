@@ -13,12 +13,25 @@ func operationDescription(operation *catalog.Operation) (*jsonvalue.Object, erro
 	}
 	queryParameters := make([]any, len(operation.QueryParameters))
 	for i, parameter := range operation.QueryParameters {
-		queryParameters[i] = object(
+		described := object(
 			"description", parameter.Description,
 			"name", parameter.Name,
 			"required", parameter.Required,
 			"type", parameter.Type,
 		)
+		if parameter.Default != nil {
+			described.Set("default", parameter.Default)
+		}
+		if parameter.Enum != nil {
+			described.Set("enum", parameter.Enum)
+		}
+		if parameter.Maximum != nil {
+			described.Set("maximum", *parameter.Maximum)
+		}
+		if parameter.Minimum != nil {
+			described.Set("minimum", *parameter.Minimum)
+		}
+		queryParameters[i] = described
 	}
 	var requestContentType any
 	if operation.RequestContentType != nil {

@@ -225,6 +225,10 @@ func TestListsToolsAndDescribesResourcesWithoutAPIRequests(t *testing.T) {
 		t.Errorf("view description = %s", got)
 	}
 
+	if got := canonical(t, view.StructuredContent); !strings.Contains(got, `"default":"customer"`) || !strings.Contains(got, `"enum":["customer","job",`) || !strings.Contains(got, `"maximum":100,"minimum":1`) {
+		t.Errorf("view description lacks parameter constraints: %s", got)
+	}
+
 	expectError(t, callTool(t, session, "jobboss2_describe_resource", `{"resource":"quotes","view":"orders/backlog-summary"}`),
 		"invalid_input", "Provide only one of resource, action, or view")
 	expectError(t, callTool(t, session, "jobboss2_describe_resource", `{"resource":"nope"}`),
@@ -327,6 +331,28 @@ func TestDeletesAndRunsValidatedActionsWhenWritesAreEnabled(t *testing.T) {
 	if requests[1].method != "POST" || requests[1].url != "https://api.example.com/api/v2/quotes/Q1/flush-discount-percent" ||
 		string(requests[1].body) != `{"discountPercent":10}` || requests[1].contentType != "application/json" {
 		t.Errorf("action request = %+v (%s)", requests[1], requests[1].body)
+	}
+}
+
+func TestCreatesPurchaseOrders(t *testing.T) {
+	api := &fakeAPI{respond: func(*http.Request) *http.Response { return response(201, `{"PONumber":"5001"}`) }}
+	session := connect(t, api, allowWrites)
+
+	expectError(t, callTool(t, session, "jobboss2_create", `{
+		"data": {"vendorCode": "ACME", "dateRequired": "2026-03-02T06:00:00.000Z"},
+		"resource": "purchase_orders"
+	}`), "invalid_input", `/dateRequired must match format "date-time"`)
+	created := callTool(t, session, "jobboss2_create", `{
+		"data": {"vendorCode": "ACME", "dateRequired": "2026-03-02", "purchaseOrderLineItems": [{"partNumber": "P1", "quantityOrdered": 2}]},
+		"resource": "purchase_orders"
+	}`)
+	if got, want := text(t, created), `{"data":{"PONumber":"5001"},"status":201}`; got != want {
+		t.Errorf("created = %s, want %s", got, want)
+	}
+	requests := api.recorded()
+	if len(requests) != 1 || requests[0].method != "POST" || requests[0].url != "https://api.example.com/api/v2/purchase-orders" ||
+		string(requests[0].body) != `{"vendorCode":"ACME","dateRequired":"2026-03-02","purchaseOrderLineItems":[{"partNumber":"P1","quantityOrdered":2}]}` {
+		t.Errorf("requests = %+v", requests)
 	}
 }
 

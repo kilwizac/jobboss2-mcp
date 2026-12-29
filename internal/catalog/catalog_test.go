@@ -8,8 +8,8 @@ import (
 
 func TestCatalogContainsEveryOperationOnce(t *testing.T) {
 	operations := Default.Operations()
-	if len(operations) != 230 {
-		t.Errorf("operations = %d, want 230", len(operations))
+	if len(operations) != 236 {
+		t.Errorf("operations = %d, want 236", len(operations))
 	}
 	seen := map[string]bool{}
 	for _, operation := range operations {
@@ -31,7 +31,7 @@ func TestCatalogGroups(t *testing.T) {
 		"undocumented": Default.Undocumented.Len(),
 		"views":        Default.Views.Len(),
 	}
-	want := map[string]int{"actions": 8, "documents": 5, "resources": 62, "undocumented": 13, "views": 35}
+	want := map[string]int{"actions": 8, "documents": 5, "resources": 65, "undocumented": 13, "views": 35}
 	for name, count := range want {
 		if counts[name] != count {
 			t.Errorf("%s = %d, want %d", name, counts[name], count)
@@ -60,6 +60,14 @@ func TestResourceLookups(t *testing.T) {
 	get := Default.ResourceOperation("customers", "get")
 	if get == nil || get.Path != "/api/v2/customers/{customerCode}" || !slices.Equal(get.PathParameters, []string{"customerCode"}) {
 		t.Errorf("customers.get = %+v", get)
+	}
+	for name, path := range map[string]string{
+		"ap_check_details": "/api/v2/ap-check-details",
+		"ap_checks":        "/api/v2/ap-checks",
+	} {
+		if list := Default.ResourceOperation(name, "list"); list == nil || list.Path != path {
+			t.Errorf("%s.list = %+v, want %s", name, list, path)
+		}
 	}
 	if Default.ResourceOperation("customers", "nope") != nil || Default.ResourceOperation("nope", "get") != nil {
 		t.Error("lookups of unknown operations returned an operation")

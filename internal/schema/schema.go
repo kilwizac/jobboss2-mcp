@@ -4,7 +4,8 @@
 // Validation follows Ajv 8 in allErrors mode with OpenAPI's nullable keyword, so
 // errors arrive in the order Ajv reports them and use Ajv's messages. A readOnly
 // property is rejected when it is present, because the JobBOSS² API ignores or
-// rejects writes to it. Unsupported keywords fail compilation instead of being
+// rejects writes to it, and a date-time must use one of the formats ECI
+// documents. Unsupported keywords fail compilation instead of being
 // skipped silently.
 package schema
 

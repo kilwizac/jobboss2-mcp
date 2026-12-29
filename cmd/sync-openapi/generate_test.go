@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,6 +147,65 @@ func TestGenerateRejectsOperationsThatDoNotFit(t *testing.T) {
 			t.Errorf("%s: generate() succeeded, want an error", name)
 		}
 	}
+}
+
+func TestGenerateSeparatesListsThatShareATag(t *testing.T) {
+	source := `{"openapi":"3.0.4","info":{"title":"t","version":"v2"},"servers":[{"url":"https://api.example.com"}],"components":{"schemas":{}},"paths":{
+		"/api/v2/ap-check-details": {"get": {"tags": ["AP Checks"], "parameters": [{"in": "query", "name": "fields"}], "responses": {}}},
+		"/api/v2/ap-checks": {"get": {"tags": ["AP Checks"], "parameters": [{"in": "query", "name": "fields"}], "responses": {}}},
+		"/api/v2/ap-checks/{checkNumber}": {"get": {"tags": ["AP Checks"], "parameters": [{"in": "path", "name": "checkNumber"}, {"in": "query", "name": "fields"}], "responses": {}}}
+	}}`
+	parsed := generateCatalog(t, source)
+	if got := strings.Join(parsed.Resources.Names(), ","); got != "ap_check_details,ap_checks" {
+		t.Errorf("resources = %s", got)
+	}
+	if list := parsed.ResourceOperation("ap_checks", "list"); list == nil || list.Path != "/api/v2/ap-checks" {
+		t.Errorf("ap_checks.list = %+v", list)
+	}
+	if parsed.ResourceOperation("ap_checks", "get") == nil {
+		t.Error("ap_checks lost its get operation")
+	}
+	if details, _ := parsed.Resources.Get("ap_check_details"); details.Title != "AP Check Details" || details.Operations.List == nil {
+		t.Errorf("ap_check_details = %+v", details)
+	}
+}
+
+func TestGenerateKeepsParameterConstraints(t *testing.T) {
+	source := `{"openapi":"3.0.4","info":{"title":"t","version":"v2"},"servers":[{"url":"https://api.example.com"}],"components":{"schemas":{}},"paths":{
+		"/api/v2/orders/backlog-summary": {"get": {"tags": ["Orders"], "parameters": [
+			{"in": "query", "name": "groupBy", "schema": {"type": "string", "enum": ["customer", "job"], "default": "customer"}},
+			{"in": "query", "name": "take", "schema": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 100, "default": 25}},
+			{"in": "query", "name": "customerCode", "schema": {"type": "string"}}
+		], "responses": {}}}
+	}}`
+	view, _ := generateCatalog(t, source).Views.Get("orders/backlog-summary")
+	groupBy, take, customerCode := view.QueryParameters[0], view.QueryParameters[1], view.QueryParameters[2]
+	if groupBy.Default != "customer" || !slices.Equal(groupBy.Enum, []any{"customer", "job"}) || groupBy.Maximum != nil || groupBy.Minimum != nil {
+		t.Errorf("groupBy = %+v", groupBy)
+	}
+	if take.Default != 25.0 || take.Minimum == nil || *take.Minimum != 1 || take.Maximum == nil || *take.Maximum != 100 || take.Enum != nil {
+		t.Errorf("take = %+v", take)
+	}
+	if customerCode.Default != nil || customerCode.Enum != nil {
+		t.Errorf("customerCode = %+v", customerCode)
+	}
+}
+
+func generateCatalog(t *testing.T, source string) *catalog.Catalog {
+	t.Helper()
+	generated, _, err := generate([]byte(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := jsonvalue.Marshal(generated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := catalog.Parse(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parsed
 }
 
 func TestNormalizeName(t *testing.T) {
